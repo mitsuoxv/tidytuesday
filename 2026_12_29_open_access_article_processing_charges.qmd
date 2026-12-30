@@ -1,0 +1,146 @@
+---
+title: "Open Access Article Processing Charges"
+date: 2026-12-30
+execute: 
+  echo: true
+---
+
+# TidyTuesday
+
+Join the R4DS Online Learning Community in the weekly #TidyTuesday event!
+Every week we post a raw dataset, a chart or article related to that dataset, and ask you to explore the data.
+While the dataset will be “tamed”, it will not always be tidy! As such you might need to apply various R for Data Science techniques to wrangle the data into a true tidy format.
+The goal of TidyTuesday is to apply your R skills, get feedback, explore other’s work, and connect with the greater #RStats community!
+As such we encourage everyone of all skills to participate!
+
+```{r}
+#| label: setup
+#| include: false
+
+library(tidyverse)
+library(tidytuesdayR)
+
+theme_set(theme_light())
+```
+
+
+# Load the weekly Data
+
+Download the weekly data and make available in the `tt` object.
+
+```{r}
+#| label: Load
+
+tt <- tt_load("2026-12-29")
+
+```
+
+# Readme
+
+Take a look at the readme for the weekly data to get insight on the dataset.
+This includes a data dictionary, source, and a link to an article on the data.
+
+```{r}
+#| label: Readme
+#| eval: interactive()
+
+tt
+
+```
+
+# Glimpse Data
+
+Take an initial look at the format of the data available.
+
+```{r}
+#| label: Glimpse
+
+tt |> 
+  map(glimpse)
+```
+
+
+# Wrangle
+
+Explore the data and process it into a nice format for plotting! Access each dataset by name by using a dollarsign after the `tt` object and then the name of the data set.
+
+```{r}
+#| label: Wrangle
+
+apc <- tt$apc |> 
+  janitor::clean_names()
+
+countries <- tt$countries |> 
+  janitor::clean_names()
+
+oecd <- tt$oecd |> 
+  janitor::clean_names()
+
+
+skimr::skim(apc)
+skimr::skim(countries)
+skimr::skim(oecd)
+```
+
+
+# Visualize
+
+Using your processed dataset, create your unique visualization.
+
+```{r}
+#| label: Visualize
+
+apc2 <- apc |> 
+  mutate(
+    apc_lower_per_doi = apc_lower_total / n_doi,
+    apc_upper_per_doi = apc_upper_total / n_doi
+  )
+
+apc2 |> 
+  ggplot(aes(parent_publisher, apc_lower_per_doi)) +
+  geom_boxplot()
+
+apc2 |> 
+  ggplot(aes(parent_publisher, apc_upper_per_doi)) +
+  geom_boxplot()
+
+oecd |> 
+  count(oa_status)
+
+oecd2 <- oecd |> 
+  slice_max(order_by = n_dois, n = 1, by = sourceid_year_oa) |> 
+  mutate(n = n(), .by = sourceid_year_oa) |> 
+  filter(n < 2) |> 
+  select(sourceid_year_oa, oecd_major)
+
+apc_oecd <- apc2 |> 
+  inner_join(oecd2, by = "sourceid_year_oa")
+
+p <- apc_oecd |> 
+  mutate(
+    oecd_major = oecd_major |> 
+      str_to_title() |> 
+      str_replace("And", "and")
+  ) |> 
+  ggplot(aes(factor(pub_year), apc_upper_per_doi)) +
+  geom_violin(aes(fill = oecd_major), show.legend = FALSE) +
+  scale_y_continuous(labels = scales::label_dollar()) +
+  facet_wrap(vars(oecd_major)) +
+  labs(x = NULL, y = "Upper estimate of\nprocessing charges per article",
+       title = "Maximum article processing charges reached new high in 2018\nin some disciplines, like Engineering and Technology,\nand Medical and Health Sciences",
+       caption = "Note:Each journal-year is classified to a discipline with maximum number of articles\nSource: Zenodo") +
+  theme(strip.background = element_rect(color = "gray70", fill = "white"),
+        strip.text = element_text(color = "black"))
+
+```
+
+
+# Save Image
+
+Save your image for sharing. Be sure to use the `#TidyTuesday` hashtag in your post on twitter! 
+
+```{r}
+
+# This will save your most recent plot
+ggsave("image/open_access_article_processing_charges.png", p, width = 7, height = 6)
+```
